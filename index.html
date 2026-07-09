@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Airfare Prediction Engine</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <style>
+        :root {
+            --text-black: #000000;
+            --header-white: #ffffff;
+            --box-glass: rgba(255, 255, 255, 0.85);
+            --border-dark: rgba(0, 0, 0, 0.25);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0; padding: 0;
+            /* Rule: Page background flight image */
+            background: linear-gradient(rgba(255,255,255,0.1), rgba(255,255,255,0.1)), url('https://thumbs.dreamstime.com/b/passenger-airliner-flight-17934723.jpg') no-repeat center center fixed;
+            background-size: cover;
+            color: var(--text-black);
+        }
+
+        header {
+            display: flex; justify-content: space-between; align-items: center; padding: 15px 40px;
+            background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border-dark);
+        }
+
+        .nav-left, .nav-right { display: flex; align-items: center; gap: 15px; }
+        
+        /* Rule: All layout general text must be black */
+        .btn-action { background: var(--box-glass); border: 1px solid var(--border-dark); padding: 8px 16px; border-radius: 20px; cursor: pointer; font-weight: 600; color: var(--text-black); display: flex; align-items: center; gap: 8px; }
+        
+        /* Rule: Headings must be white */
+        .white-heading { color: var(--header-white) !important; text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.8); font-weight: 800; text-align: center; }
+
+        .dropdown { position: relative; display: inline-block; }
+        .dropdown-content { display: none; position: absolute; right: 0; background: white; min-width: 150px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 8px; z-index: 100; overflow: hidden; }
+        .dropdown-content a { color: var(--text-black); padding: 10px 16px; text-decoration: none; display: block; font-size: 14px; font-weight: 500; }
+        .dropdown-content a:hover { background: #f1f5f9; }
+        .dropdown:hover .dropdown-content { display: block; }
+
+        .app-window { display: none; max-width: 1100px; margin: 30px auto; padding: 15px; }
+        .active-window { display: block; }
+
+        .auth-card { background: var(--box-glass); border: 1px solid var(--border-dark); max-width: 400px; margin: 60px auto; padding: 35px; border-radius: 16px; text-align: center; }
+        
+        /* Form inputs architecture layout configuration */
+        .input-box-wrapper { background: var(--box-glass); border: 1px solid var(--border-dark); padding: 30px; border-radius: 20px; max-width: 600px; margin: 0 auto; }
+        .input-group { text-align: left; margin-bottom: 18px; }
+        .input-group label { display: block; margin-bottom: 6px; font-weight: 700; font-size: 14px; color: var(--text-black); }
+        .input-group select, .input-group input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-dark); background: white; color: var(--text-black); font-size: 15px; font-weight: 500; box-sizing: border-box; }
+
+        .btn-submit { width: 100%; padding: 12px; background: #ff4b2b; color: white !important; border: none; border-radius: 25px; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.2s; }
+        .btn-submit:hover { background: #e03e1f; }
+
+        /* Rule: 2 Sec Please Wait Message Display container layout */
+        #loader-frame { display: none; text-align: center; padding: 20px; background: var(--box-glass); border-radius: 12px; margin-top: 15px; border: 1px solid var(--border-dark); }
+        .spinner { width: 40px; height: 40px; border: 4px solid rgba(0,0,0,0.1); border-top: 4px solid #ff4b2b; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        #output-frame { display: none; background: var(--box-glass); border-radius: 16px; padding: 25px; margin-top: 20px; border: 1px solid var(--border-dark); text-align: center; }
+        .alert-badge { display: inline-block; padding: 6px 16px; border-radius: 20px; font-weight: bold; color: white !important; margin-bottom: 10px; }
+
+        /* Description pane layout sequence rule */
+        .info-pane { background: var(--box-glass); border: 1px solid var(--border-dark); padding: 30px; border-radius: 20px; margin-top: 40px; text-align: center; }
+        .info-pane img { width: 100%; max-width: 650px; border-radius: 12px; margin-top: 15px; box-shadow: 0 6px 18px rgba(0,0,0,0.15); }
+
+        /* Data table container setup layout structure */
+        .table-card { background: var(--box-glass); border: 1px solid var(--border-dark); border-radius: 16px; padding: 25px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; background: white; color: var(--text-black); }
+        th, td { padding: 12px 15px; border-bottom: 1px solid var(--border-dark); font-size: 14px; color: var(--text-black); }
+        th { background: #f1f5f9; font-weight: bold; }
+
+        /* Frequently Asked Questions module architecture */
+        .faq-section { margin-top: 40px; background: var(--box-glass); border: 1px solid var(--border-dark); padding: 35px; border-radius: 20px; }
+        .faq-item { border-bottom: 1px solid var(--border-dark); padding: 15px 0; }
+        .faq-question { font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; align-items: center; color: var(--text-black); }
+        .faq-answer { display: none; padding-top: 10px; font-weight: 500; line-height: 1.5; color: #333333; }
+        .welcome-badge{
+    display: none;
+    margin-left: 18px;
+    padding: 8px 18px;
+    border-radius: 25px;
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
+    color: white;
+    font-size: 16px;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(37,99,235,0.35);
+    border: 1px solid rgba(255,255,255,0.25);
+}
+    </style>
+</head>
+<body>
+
+    <header>
+        
+<div class="nav-left">
+    <span class="btn-action">
+        <img src="https://flagcdn.com/w20/in.png"> India
+    </span>
+
+    <button class="home-nav-btn" onclick="forceGoToPredictor()">
+        <i class="fas fa-home"></i> Home
+    </button>
+
+    <span id="welcome-user" class="welcome-badge" style="display:none;"></span>
+</div>
+        </div>
+        <div class="nav-right">
+            <div class="dropdown">
+                <button class="btn-action"><i class="fas fa-language"></i> <span id="nav-lang">Language</span> <i class="fas fa-caret-down"></i></button>
+                <div class="dropdown-content">
+                    <a href="#" onclick="switchLangEngine('en')">English</a>
+                    <a href="#" onclick="switchLangEngine('te')">Telugu</a>
+                    <a href="#" onclick="switchLangEngine('hi')">Hindi</a>
+                </div>
+            </div>
+            <button class="btn-action" onclick="gotoWindow('login-window')">Login</button>
+            <button class="btn-action" onclick="gotoWindow('register-window')">Register</button>
+            <div class="dropdown">
+                <button class="btn-action"><i class="fas fa-user-circle"></i> <span id="lbl-profile-btn">My Profile</span> <i class="fas fa-caret-down"></i></button>
+                <div class="dropdown-content">
+                    <a href="#" onclick="gotoWindow('history-window'); loadHistoryRecords();">History</a>
+                   <a href="#" onclick="logoutUser()">Logout</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div id="predictor-window" class="app-window active-window">
+        <h1 class="white-heading" id="main-heading" style="font-size: 36px; margin-bottom: 25px;">
+            <i class="fas fa-plane-departure"></i> Flight Price Predictor
+        </h1>
+
+        <div class="input-box-wrapper">
+            <form id="fare-form" onsubmit="executeFareCalculationPipeline(event)">
+                <div class="input-group">
+                    <label id="lbl-airline">AIRLINE</label>
+                    <select id="val-airline" required>
+                        <option value="" selected disabled>Select Airline</option>
+                        <option>IndiGo</option>
+                        <option>Air India</option>
+                        <option>Vistara</option>
+                        <option>SpiceJet</option>
+                        <option>Jet Airway</option>
+                        <option>Air Asia</option>
+                        <option>GoAir</option>
+                        </select>
+                </div>
+                <div class="input-group">
+                    <label id="lbl-source">SOURCE</label>
+                    <select id="val-source" required>
+                        <option value="" selected disabled>Select Source</option>
+                        <option>Delhi</option>
+                        <option>Mumbai</option>
+                        <option>Kolkata</option>
+                        <option>Hyderabad</option>
+                        <option>Bangalore</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label id="lbl-dest">DESTINATION</label>
+                    <select id="val-destination" required>
+                        <option value="" selected disabled>Select Destination</option>
+                        <option>Mumbai</option>
+                        <option>Delhi</option>
+                        <option>Bangalore</option>
+                        <option>Hyderabad</option>
+                        <option>Cochin</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label id="lbl-stops">NUMBER OF STOPS</label>
+                    <select id="val-stops" required>
+                        <option value="" selected disabled>Select Stops</option>
+                        <option value="0">Non-Stop (0)</option>
+                        <option value="1">1 Stop</option>
+                        <option value="2">2 Stops</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label id="lbl-date">DEPARTURE DATE</label>
+                    <input type="date" id="val-date" required>
+                </div>
+                <button type="submit" class="btn-submit" id="btn-submit-text">PREDICT PRICE</button>
+            </form>
+
+            <div id="loader-frame">
+                <div class="spinner"></div>
+                <p id="msg-wait" style="font-weight: bold; margin: 0; font-size: 16px;">Please wait</p>
+            </div>
+
+            <div id="output-frame">
+                <div id="alert-badge-zone" class="alert-badge"></div>
+                <h2 style="font-size: 34px; margin: 10px 0; font-weight: 800;" id="txt-calculated-price">₹ 0.00</h2>
+                <div style="background: white; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid var(--border-dark);">
+                    <canvas id="trendChart" style="max-height: 200px;"></canvas>
+                </div>
+                <button class="btn-action" style="width: 100%; justify-content: center; background: #0284c7; color: white !important; border: none;" onclick="downloadReportAsPDF()">
+                    <i class="fas fa-download"></i> Download Report PDF
+                </button>
+            </div>
+        </div>
+
+        <div class="custom-predictor-border-box">
+    
+    <div style="display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 40px !important; padding: 40px !important; margin: 40px auto !important; max-width: 1050px !important; border-radius: 24px !important; background: rgba(255, 255, 255, 0.94) !important; backdrop-filter: blur(20px) saturate(200%) !important; -webkit-backdrop-filter: blur(20px) saturate(200%) !important; border: 2px solid rgba(255, 255, 255, 0.8) !important; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15) !important; position: relative !important; z-index: 1 !important; /* ఇక్కడ z-index ని 1 కి తగ్గించాం, బటన్స్ కి అడ్డం పడదు */">
+    
+    <div style="flex: 1.3; text-align: left;">
+        <h2 style="font-size: 2.3rem; color: #0f172a !important; font-weight: 700; margin-bottom: 15px; font-family: sans-serif;">What is a <span style="color: #4f46e5 !important;">flight price predictor</span>?</h2>
+        <p style="font-size: 1.05rem; color: #1e293b !important; line-height: 1.6; margin-bottom: 25px; font-family: sans-serif;">
+            A flight price predictor is a tool that forecasts flight ticket prices for specific routes and dates. 
+            These predictors analyse historical pricing data to suggest whether you should book now or wait for potential price drops.
+        </p>
+
+        <h3 style="font-size: 1.3rem; color: #0f172a !important; font-weight: 700; margin-bottom: 15px; font-family: sans-serif;">How price predictors work:</h3>
+        <ul style="list-style: none; padding-left: 0; margin-bottom: 25px; font-family: sans-serif;">
+            <li style="font-size: 1.05rem; color: #0f172a !important; position: relative; padding-left: 20px; margin-bottom: 12px;"><span style="color: #4f46e5 !important; font-weight: bold; font-size: 1.5rem; position: absolute; left: 0; top: -5px;">•</span>Compare previous fare patterns for specific airlines, routes and dates</li>
+            <li style="font-size: 1.05rem; color: #0f172a !important; position: relative; padding-left: 20px; margin-bottom: 12px;"><span style="color: #4f46e5 !important; font-weight: bold; font-size: 1.5rem; position: absolute; left: 0; top: -5px;">•</span>Provide "book now" or "wait" recommendations</li>
+            <li style="font-size: 1.05rem; color: #0f172a !important; position: relative; padding-left: 20px; margin-bottom: 12px;"><span style="color: #4f46e5 !important; font-weight: bold; font-size: 1.5rem; position: absolute; left: 0; top: -5px;">•</span>Claim potential savings of $50-$60 per booking</li>
+        </ul>
+
+        <p style="font-size: 0.95rem; color: #334155 !important; line-height: 1.6; border-top: 1px solid rgba(0, 0, 0, 0.1); padding-top: 15px; font-family: sans-serif;">
+            <strong style="color: #0f172a !important;">The reality:</strong> Flight prices fluctuate constantly based on demand, seasonality, 
+            remaining seats and booking timeframes. Even sophisticated predictors can't guarantee savings, 
+            and waiting often means missing out on your preferred flights entirely.
+        </p>
+    </div>
+
+    <div style="flex: 0.8; display: flex; justify-content: center;">
+        <div style="width: 100%; max-width: 320px; height: 350px; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);">
+            <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQFaevWSVVfYjb5Wj3jDB_Yf7RE2cYcYbqq3g062ZP_sCrJ9k5cm8VHQ94&s=10" alt="Flight Preview Layout" style="width: 100% !important; height: 100% !important; object-fit: cover !important;">
+        </div>
+    </div>
+
+</div>
+        <div class="faq-section">
+            <h2 id="faq-main-title" style="margin-top:0; font-weight: 800; text-align: center;"><i class="fas fa-question-circle"></i> Frequently Asked Questions</h2>
+            <div class="faq-item">
+                <div class="faq-question" onclick="triggerFaqPanel(this)">How does the flight price predictor estimate flight prices? <i class="fas fa-chevron-down"></i></div>
+                <div class="faq-answer">The flight price predictor estimates flight fares by comparing previous prices of flights for the dates and destinations. The flight price predictor will also look at different airlines' previous flight fares to find out when is the best time to book flights so you can secure the cheapest deal.</div>
+            </div>
+            <div class="faq-item">
+                <div class="faq-question" onclick="triggerFaqPanel(this)">Does selecting multiple stops lower standard price expectations? <i class="fas fa-chevron-down"></i></div>
+                <div class="faq-answer">Generally yes, multiple routing junctions decrease immediate seat premiums.</div>
+            </div>
+            <div class="faq-item">
+                <div class="faq-question" onclick="triggerFaqPanel(this)">When is the best time to book flights? <i class="fas fa-chevron-down"></i></div>
+                <div class="faq-answer">Research suggests booking 2–3 months in advance for domestic flights and 3–6 months ahead for international travel typically yields better prices. However, this varies significantly by route, season and demand.
+
+Use Alternative Airlines' Best Fare Finder to compare prices across your travel month, then book when you find a good option rather than waiting for a "perfect" price that may never appear.</div>
+            </div>
+            <div class="faq-item">
+                <div class="faq-question" onclick="triggerFaqPanel(this)">What days are cheapest to fly?<i class="fas fa-chevron-down"></i></div>
+                <div class="faq-answer">The cheapest days vary by route and season. Use Alternative Airlines' Best Fare Finder to compare prices across your preferred travel month. Generally, mid-week departures (Tuesday through Thursday) tend to be more affordable than weekend travel, but this isn't universal.</div>
+            </div>
+            <div class="faq-item">
+                <div class="faq-question" onclick="triggerFaqPanel(this)">Will flights get cheaper closer to the date?<i class="fas fa-chevron-down"></i></div>
+                <div class="faq-answer">Usually no. The common myth that "last-minute deals" save money rarely holds true anymore.
+
+Airlines use revenue management systems designed to increase prices as departure approaches and seats fill up.
+
+Last-minute bargains do occasionally appear for unpopular routes or if the airline has excess capacity, but this is the exception, not the rule.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <div id="login-window" class="app-window">
+        <div class="auth-card">
+            <h2 style="margin-top: 0; font-weight: 800;">USER LOGIN</h2>
+            <form onsubmit="handleUserLoginAccess(event)">
+                <div class="input-group">
+                    <label>Username / Email ID</label>
+                    <input type="text" id="login-username-field" placeholder="Enter registration login" required>
+                </div>
+                <div class="input-group">
+                    <label>Password</label>
+                    <input type="password" id="login-password-field" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn-submit">LOGIN ACCESS</button>
+            </form>
+            <p style="margin-top: 15px; font-size: 14px; font-weight: bold;">Back to <a href="#" onclick="gotoWindow('predictor-window')" style="color:#ff4b2b;">Predictor Grid</a></p>
+        </div>
+    </div>
+
+    <div id="register-window" class="app-window">
+        <div class="auth-card">
+            <h2 style="margin-top: 0; font-weight: 800;">NEW REGISTER</h2>
+            <form onsubmit="handleNewRegistration(event)">
+                <div class="input-group">
+                    <label>Account Full Name / Username</label>
+                    <input type="text" id="reg-name" placeholder="Your Profile Name" required>
+                </div>
+                <div class="input-group">
+                    <label>Secure Password</label>
+                    <input type="password" id="reg-pass" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn-submit" style="background:#16a34a;">CREATE PROFILE</button>
+            </form>
+        </div>
+    </div>
+    <div id="history-window" class="app-window">
+        <div class="table-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 2px solid var(--border-dark); padding-bottom: 10px;">
+                <h2 style="margin: 0; font-weight: 800;" id="tit-history-ledger">User Search History Ledger</h2>
+                <button class="btn-action" onclick="gotoWindow('predictor-window')"><i class="fas fa-arrow-left"></i> Dashboard</button>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Airline</th>
+                        <th>Source</th>
+                        <th>Destination</th>
+                        <th>Stops</th>
+                        <th>Date</th>
+                        <th>Predicted ticket price</th>
+                        <th>Alert</th>
+                    </tr>
+                </thead>
+                <tbody id="dynamic-history-rows">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let trendChartInstance = null;
+        
+        // --- SECURE SQLITE API INTEGRATION CONNECTIONS ---
+        let currentActiveUser = null; 
+
+        function gotoWindow(windowId) {
+            if (windowId === 'predictor-window' && !currentActiveUser) {
+                alert("Access Denied! Please Register/Login first.");
+                gotoWindow('login-window');
+                return;
+            }
+            document.querySelectorAll('.app-window').forEach(w => w.classList.remove('active-window'));
+            document.getElementById(windowId).classList.add('active-window');
+        }
+
+        // Live Hit to /api/login 
+        function handleUserLoginAccess(event) {
+            event.preventDefault();
+            const payload = {
+                username: document.getElementById('login-username-field').value,
+                password: document.getElementById('login-password-field').value
+            };
+
+            fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(res => {
+                if(!res.ok) throw new Error();
+                return res.json();
+            })
+            .then(data => {
+                currentActiveUser = data.username;
+                const welcome = document.getElementById("welcome-user");
+
+                welcome.style.display = "inline-block";
+                welcome.innerHTML = `<i class="fas fa-user-circle"></i> Welcome, ${data.username}`;
+                document.getElementById('lbl-profile-btn').innerText = data.username;
+                alert("Auth Validated from users.db! Dashboard opened.");
+                
+                document.querySelectorAll('.app-window').forEach(w => w.classList.remove('active-window'));
+                document.getElementById('predictor-window').classList.add('active-window');
+                
+                // Login avvagane user patha history records ni load chesthundi
+                loadHistoryRecords();
+            })
+            .catch(() => alert("Identity check failed! Invalid User Credentials inside SQLite database."));
+        }
+
+        // Live Hit to /api/register
+        function handleNewRegistration(event) {
+            event.preventDefault();
+            const payload = {
+                username: document.getElementById('reg-name').value,
+                password: document.getElementById('reg-pass').value
+            };
+            
+            fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    alert("Account committed to users.db permanent ledger storage! Login now.");
+                    gotoWindow('login-window');
+                } else {
+                    alert("Registration Refused: " + data.message);
+                }
+            });
+        }
+
+        // Fare Calculator Pipeline
+        function executeFareCalculationPipeline(event) {
+            event.preventDefault();
+            if (!currentActiveUser) { alert("Session expired. Login again!"); return; }
+
+            document.getElementById('output-frame').style.display = 'none';
+            document.getElementById('loader-frame').style.display = 'block';
+
+            const payload = {
+                airline: document.getElementById('val-airline').value,
+                source: document.getElementById('val-source').value,
+                destination: document.getElementById('val-destination').value,
+                stops: document.getElementById('val-stops').value,
+                date: document.getElementById('val-date').value
+            };
+
+            setTimeout(() => {
+                fetch('/api/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('loader-frame').style.display = 'none';
+                    document.getElementById('output-frame').style.display = 'block';
+
+                    document.getElementById('txt-calculated-price').innerText = data.price;
+                    const alertBadge = document.getElementById('alert-badge-zone');
+                    alertBadge.innerText = data.alert;
+                    alertBadge.style.background = data.alert_color;
+
+                    buildChartInterfaceCanvas(data.trends);
+                    
+                    // Prediction success avvagane realtime database sync table refresh
+                    loadHistoryRecords(); 
+                });
+            }, 2000); 
+        }
+
+        // Pull dynamic rows from history.db database array ledger
+        function loadHistoryRecords() {
+            fetch('/api/history')
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.getElementById('dynamic-history-rows');
+                if (!tbody) return;
+                
+                if (data.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; font-weight:bold; color:red;">No history items tracked. Run fresh predictions!</td></tr>`;
+                    return;
+                }
+                
+                tbody.innerHTML = data.map(row => `
+                    <tr>
+                        <td>${row.airline}</td>
+                        <td>${row.source}</td>
+                        <td>${row.destination}</td>
+                        <td>${row.stops}</td>
+                        <td>${row.date}</td>
+                        <td style="font-weight:700;">${row.price}</td>
+                        <td style="font-weight:700; color:${row.alert.includes('LOW') ? '#16a34a':'#dc2626'}">${row.alert}</td>
+                    </tr>
+                `).join('');
+            });
+        }
+        function buildChartInterfaceCanvas(trendDataset) {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            if(trendChartInstance) trendChartInstance.destroy();
+
+            trendChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['D+1', 'D+2', 'D+3', 'D+4', 'D+5', 'D+6', 'D+7'],
+                    datasets: [{
+                        label: 'Estimated Price Curve',
+                        data: trendDataset,
+                        borderColor: '#ff4b2b',
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0.3
+                    }]
+                }
+            });
+        }
+
+        // Rule: Dynamically fetches database entries triggered only by active user sessions
+        function loadHistoryRecords() {
+            fetch('/api/history')
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.getElementById('dynamic-history-rows');
+                if(data.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; font-weight:bold; color:red;">No records captured yet. Execute pricing requests on the dashboard!</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = data.map(row => `
+                    <tr>
+                        <td>${row.airline}</td>
+                        <td>${row.source}</td>
+                        <td>${row.destination}</td>
+                        <td>${row.stops}</td>
+                        <td>${row.date}</td>
+                        <td style="font-weight:700;">${row.price}</td>
+                        <td style="font-weight:700; color:${row.alert.includes('LOW') ? '#16a34a':'#dc2626'}">${row.alert}</td>
+                    </tr>
+                `).join('');
+            });
+        }
+
+        function downloadReportAsPDF() {
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    const airline = document.getElementById("val-airline").value;
+    const source = document.getElementById("val-source").value;
+    const destination = document.getElementById("val-destination").value;
+    const stops = document.getElementById("val-stops").options[
+        document.getElementById("val-stops").selectedIndex
+    ].text;
+
+    const date = document.getElementById("val-date").value;
+    const price = document.getElementById("txt-calculated-price").innerText;
+
+    // Background
+    doc.setFillColor(245, 249, 255);
+    doc.rect(0, 0, 210, 297, "F");
+
+    // Border
+    doc.setDrawColor(0, 102, 204);
+    doc.setLineWidth(1.5);
+    doc.rect(8, 8, 194, 281);
+
+    // ===== TITLE =====
+    doc.setTextColor(0, 51, 153);
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(22);
+    doc.text("FLIGHT TICKET PRICE", 105, 22, { align: "center" });
+
+    doc.setTextColor(255, 102, 0);
+    doc.setFontSize(20);
+    doc.text("PREDICTION REPORT", 105, 33, { align: "center" });
+
+    doc.setDrawColor(0, 102, 204);
+    doc.line(20, 40, 190, 40);
+
+    // ===== DETAILS =====
+    let y = 55;
+
+    function addRow(label, value) {
+        doc.setFont("Helvetica", "bold");
+        doc.setTextColor(0, 0, 120);
+        doc.text(label, 20, y);
+
+        doc.setFont("Helvetica", "normal");
+        doc.setTextColor(0, 0, 0);
+        doc.text(": " + value, 85, y);
+
+        y += 14;
+    }
+
+    addRow("Source", source);
+    addRow("Destination", destination);
+    addRow("Airline", airline);
+    addRow("Number of Stops", stops);
+    addRow("Journey Date", date);
+
+    // ===== PRICE BOX =====
+    doc.setFillColor(230, 242, 255);
+    doc.roundedRect(20, 135, 170, 45, 4, 4, "F");
+
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(17);
+    doc.setTextColor(0, 70, 140);
+    doc.text("Predicted Ticket Price", 105, 150, { align: "center" });
+
+    doc.setFontSize(30);
+    doc.setTextColor(220, 20, 60);
+    doc.text(price, 105, 168, { align: "center" });
+
+    // ===== THANK YOU =====
+    doc.setDrawColor(180, 180, 180);
+    doc.line(25, 205, 185, 205);
+
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(20);
+    doc.setTextColor(0, 153, 76);
+    doc.text("Thank You!", 105, 222, { align: "center" });
+
+    doc.setFont("Helvetica", "italic");
+    doc.setFontSize(12);
+    doc.setTextColor(90, 90, 90);
+    doc.text("Thank you for using our Flight Ticket Price Prediction System.", 105, 235, { align: "center" });
+    doc.text("Have a Safe Journey!", 105, 244, { align: "center" });
+
+    doc.save("Flight_Ticket_Price_Prediction_Report.pdf");
+}
+
+        // Translation dictionary mapping values criteria
+        const dictionary = {
+            'en': { 'title': 'AIRFARE PREDICTOR', 'airline': 'AIRLINE', 'source': 'SOURCE', 'dest': 'DESTINATION', 'stops': 'NUMBER OF STOPS', 'btn': 'PREDICT PRICE', 'profile': 'My Profile', 'history': 'User Search History Ledger' },
+            'te': { 'title': 'విమాన ప్రయాణ ధరల అంచనా', 'airline': 'విమాన సంస్థ', 'source': 'ప్రారంభ స్థానం', 'dest': 'గమ్యస్థానం', 'stops': 'ఆగు స్థలాల సంఖ్య', 'btn': 'ధరను అంచనా వేయండి', 'profile': 'నా ప్రొఫైల్', 'history': 'వినియోగదారు చరిత్ర పట్టిక' },
+            'hi': { 'title': 'हवाई किराया भविष्यवक्ता', 'airline': 'एयरलाइन', 'source': 'स्रोत', 'dest': 'गंतव्य', 'stops': 'स्टॉप की संख्या', 'btn': 'किराए का अनुमान लगाएं', 'profile': 'मेरी प्रोफाइल', 'history': 'उपयोगकर्ता इतिहास तालिका' }
+        };
+
+        function switchLangEngine(langCode) {
+            document.getElementById('main-heading').innerHTML = `<i class="fas fa-plane-departure"></i> ${dictionary[langCode].title}`;
+            document.getElementById('lbl-airline').innerText = dictionary[langCode].airline;
+            document.getElementById('lbl-source').innerText = dictionary[langCode].source;
+            document.getElementById('lbl-dest').innerText = dictionary[langCode].dest;
+            document.getElementById('lbl-stops').innerText = dictionary[langCode].stops;
+            document.getElementById('btn-submit-text').innerText = dictionary[langCode].btn;
+            document.getElementById('lbl-profile-btn').innerText = dictionary[langCode].profile;
+            document.getElementById('tit-history-ledger').innerText = dictionary[langCode].history;
+            document.getElementById('nav-lang').innerText = langCode.toUpperCase();
+        }
+        // --- NEW FORCE REDIRECT FUNCTION (No Security Check) ---
+function forceGoToPredictor() {
+    // సెక్యూరిటీ చెక్ లతో సంబంధం లేకుండా డైరెక్ట్ గా విండో ని ఓపెన్ చేస్తుంది
+    document.querySelectorAll('.app-window').forEach(w => w.classList.remove('active-window'));
+    
+    const predictorWin = document.getElementById('predictor-window');
+    if (predictorWin) {
+        predictorWin.classList.add('active-window');
+    }
+}
+   function triggerFaqPanel(element) {
+    const answer = element.nextElementSibling;
+
+    if (answer.style.display === "block") {
+        answer.style.display = "none";
+    } else {
+        answer.style.display = "block";
+    }
+}
+async function logoutUser() {
+
+    try {
+        await fetch("/api/logout", {
+            method: "POST"
+        });
+    } catch (e) {
+        console.log(e);
+    }
+
+    currentActiveUser = null;
+
+    document.getElementById("welcome-user").style.display = "none";
+
+    document.getElementById("lbl-profile-btn").innerText = "My Profile";
+
+    gotoWindow("login-window");
+}
+
+    </script>
+</body>
+</html>
